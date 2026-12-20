@@ -18,11 +18,15 @@ package org.apache.catalina.servlets;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.io.StringReader;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import javax.xml.parsers.SAXParserFactory;
 
@@ -692,6 +696,64 @@ public class TestWebdavServlet extends TomcatBaseTest {
         Assert.assertEquals(WebdavStatus.SC_MULTI_STATUS, client.getStatusCode());
         Assert.assertFalse(client.getResponseBody().contains("/myfolder"));
         validateXml(client.getResponseBody());
+    }
+
+
+    /*
+     * A recursive COPY (or MOVE) of the web application root reaches the special directories (WEB-INF / META-INF) as
+     * child entries. Those children must not be copied to a location where their content would be exposed.
+     */
+    @Test
+    public void testCopySpecialPathChildNotCopied() throws Exception {
+        Tomcat tomcat = getTomcatInstance();
+
+        // Create a temp webapp that can be safely written to
+        File tempWebapp = new File(getTemporaryDirectory(), "webdav-copyspecial" + UUID.randomUUID());
+        tempWebapp.deleteOnExit();
+        Assert.assertTrue(new File(tempWebapp, "WEB-INF").mkdirs());
+        Assert.assertTrue(new File(tempWebapp, "META-INF").mkdirs());
+        try (FileWriter fw = new FileWriter(new File(tempWebapp, "WEB-INF/web.xml"))) {
+            fw.write("<web>secret</web>");
+        }
+        try (FileWriter fw = new FileWriter(new File(tempWebapp, "META-INF/context.xml"))) {
+            fw.write("<context>secret</context>");
+        }
+        try (FileWriter fw = new FileWriter(new File(tempWebapp, "public.txt"))) {
+            fw.write("public");
+        }
+
+        Context ctxt = tomcat.addContext("", tempWebapp.getAbsolutePath());
+        WebdavServlet servlet = new WebdavServlet();
+        Wrapper webdavServlet = Tomcat.addServlet(ctxt, "webdav", servlet);
+        webdavServlet.addInitParameter("listings", "true");
+        webdavServlet.addInitParameter("readonly", "false");
+        webdavServlet.setLoadOnStartup(1);
+        ctxt.addServletMappingDecoded("/webdav/*", "webdav");
+        tomcat.start();
+
+        // The recursive copy helper, as used for each child of a COPY / MOVE source collection
+        Method copyResource = WebdavServlet.class.getDeclaredMethod("copyResource", Map.class, String.class,
+                String.class, boolean.class);
+        copyResource.setAccessible(true);
+
+        Map<String,Integer> errorList = new HashMap<>();
+        Assert.assertTrue(((Boolean) copyResource.invoke(servlet, errorList, "/WEB-INF", "/pub-web-inf",
+                Boolean.TRUE)).booleanValue());
+        Assert.assertTrue(((Boolean) copyResource.invoke(servlet, errorList, "/META-INF", "/pub-meta-inf",
+                Boolean.TRUE)).booleanValue());
+        Assert.assertTrue(((Boolean) copyResource.invoke(servlet, errorList, "/public.txt", "/public2.txt",
+                Boolean.TRUE)).booleanValue());
+        Assert.assertTrue(errorList.isEmpty());
+
+        // The non-special content was copied
+        Assert.assertTrue(new File(tempWebapp, "public2.txt").isFile());
+        // The special directories were not
+        Assert.assertFalse(new File(tempWebapp, "pub-web-inf").exists());
+        Assert.assertFalse(new File(tempWebapp, "pub-meta-inf").exists());
+
+        ByteChunk res = new ByteChunk();
+        int rc = getUrl("http://localhost:" + getPort() + "/webdav/pub-web-inf/web.xml", res, null);
+        Assert.assertEquals(HttpServletResponse.SC_NOT_FOUND, rc);
     }
 
 
