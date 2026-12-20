@@ -219,6 +219,16 @@ public class Connector extends LifecycleMBeanBase {
     protected int maxParameterCount = 10000;
 
     /**
+     * The maximum total number of parts permitted in a multipart/form-data
+     * request, in addition to maxParameterCount. 50 by default, as upstream
+     * sets it for CVE-2025-48988 (raised from 10 for BZ 69710). The lower of
+     * maxParameterCount and this limit applies to the parts of a request.
+     * Increase it for forms that upload more files. A value of less than 0
+     * means no limit.
+     */
+    protected int maxPartCount = 50;
+
+    /**
      * The maximum number of header bytes permitted per part in a
      * multipart/form-data request. 512 by default, as upstream sets it for
      * CVE-2025-48976. A value of -1 means no limit.
@@ -513,6 +523,27 @@ public class Connector extends LifecycleMBeanBase {
      */
     public void setMaxParameterCount(int maxParameterCount) {
         this.maxParameterCount = maxParameterCount;
+    }
+
+
+    /**
+     * @return the maximum total number of parts permitted in a
+     * multipart/form-data request. A value of less than 0 means no limit.
+     */
+    public int getMaxPartCount() {
+        return maxPartCount;
+    }
+
+
+    /**
+     * Set the maximum total number of parts permitted in a
+     * multipart/form-data request. A value of less than 0 means no limit.
+     *
+     * @param maxPartCount The new setting
+     */
+    public void setMaxPartCount(int maxPartCount) {
+        this.maxPartCount = maxPartCount;
+        setProperty("maxPartCount", String.valueOf(maxPartCount));
     }
 
 
