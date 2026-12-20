@@ -2679,6 +2679,7 @@ public class Request implements HttpServletRequest {
             upload.setFileItemFactory(factory);
             upload.setFileSizeMax(mce.getMaxFileSize());
             upload.setSizeMax(mce.getMaxRequestSize());
+            upload.setPartHeaderSizeMax(getConnector().getMaxPartHeaderSize());
             if (maxParameterCount > -1) {
                 // There is a limit. The limit for parts needs to be reduced by
                 // the number of parameters we have already parsed.
