@@ -966,6 +966,10 @@ class Stream extends AbstractNonZeroStream implements HeaderEmitter {
      *
      * - this method is called once the StreamProcessor considers the Stream closed
      *
+     * - the request and response are only added to the pool for re-use if the StreamProcessor considers the Stream to
+     * have completed cleanly. If the Stream was closed due to an error, an application thread may still be using the
+     * request and/or response (e.g. blocked in a write when an asynchronous timeout fired) so they must not be re-used.
+     *
      * In theory, the protection against duplicate calls is not required in this method (the code in StreamProcessor
      * should be sufficient) but it is implemented as precaution along with the WARN level logging.
      *
