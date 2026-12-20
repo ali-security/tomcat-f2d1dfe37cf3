@@ -849,6 +849,8 @@ class Stream extends AbstractNonZeroStream implements HeaderEmitter {
             handler.closeConnection(http2Exception);
         }
         replace();
+        // If processing of this stream has not started, it never will
+        handler.discardQueuedStream(this);
     }
 
 
@@ -887,8 +889,17 @@ class Stream extends AbstractNonZeroStream implements HeaderEmitter {
      *
      * In theory, the protection against duplicate calls is not required in this method (the code in StreamProcessor
      * should be sufficient) but it is implemented as precaution along with the WARN level logging.
+     *
+     * The exception is a Stream that is discarded by the Http2UpgradeHandler while waiting for an execution slot. Such
+     * a Stream never started processing so there is no concurrent processing to wait for. The request and response are
+     * not re-used in that case.
      */
     final void recycle() {
+        recycle(true);
+    }
+
+
+    final void recycle(boolean reuseRequestAndResponse) {
         if (recycled) {
             log.warn(sm.getString("stream.recycle.duplicate", getConnectionId(), getIdAsString()));
             return;
@@ -905,7 +916,9 @@ class Stream extends AbstractNonZeroStream implements HeaderEmitter {
         }
         coyoteRequest.recycle();
         coyoteResponse.recycle();
-        handler.getProtocol().pushRequestAndResponse(coyoteRequest);
+        if (reuseRequestAndResponse) {
+            handler.getProtocol().pushRequestAndResponse(coyoteRequest);
+        }
     }
 
 

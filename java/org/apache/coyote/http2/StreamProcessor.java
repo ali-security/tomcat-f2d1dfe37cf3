@@ -133,6 +133,8 @@ class StreamProcessor extends AbstractProcessor implements NonPipeliningProcesso
                             if (!stream.isActive()) {
                                 // Close calls replace() so need the same call here
                                 stream.replace();
+                                // Close also calls discardQueuedStream() so need the same call here
+                                handler.discardQueuedStream(stream);
                             }
                         }
                     }
@@ -418,6 +420,11 @@ class StreamProcessor extends AbstractProcessor implements NonPipeliningProcesso
     @Override
     protected String getProtocolRequestId() {
         return stream.getIdAsString();
+    }
+
+
+    Stream getStream() {
+        return stream;
     }
 
 
