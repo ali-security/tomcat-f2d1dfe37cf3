@@ -112,6 +112,24 @@ public class TestHttp2Sni extends Http2TestBase {
 
 
     /*
+     * Control: an absolute host name (trailing '.') in the request still matches the host name used for the TLS
+     * handshake so the request is processed as normal.
+     */
+    @Test
+    public void testAuthorityWithTrailingDotMatchesSni() throws Exception {
+        doSniConnect("localhost", true);
+
+        sendGetRequestWithAuthority(3, "localhost.:" + getPort());
+
+        parser.readFrame();
+        parser.readFrame();
+
+        String trace = output.getTrace();
+        Assert.assertTrue(trace, trace.contains("3-HeadersStart\n3-Header-[:status]-[200]"));
+    }
+
+
+    /*
      * Control: with strictSni disabled the mismatch is not checked and the request is processed as it was before the
      * fix for CVE-2025-66614.
      */
