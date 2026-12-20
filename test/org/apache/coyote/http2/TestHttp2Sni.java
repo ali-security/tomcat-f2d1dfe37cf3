@@ -77,6 +77,23 @@ public class TestHttp2Sni extends Http2TestBase {
 
 
     /*
+     * As testAuthorityDoesNotMatchSni but using an upper case form of the host name. Host names are case insensitive so
+     * this must be rejected as well.
+     */
+    @Test
+    public void testAuthorityDoesNotMatchSniMixedCase() throws Exception {
+        doSniConnect("localhost", true);
+
+        sendGetRequestWithAuthority(3, "FooBar");
+
+        parser.readFrame();
+
+        String trace = output.getTrace();
+        Assert.assertTrue(trace, trace.contains("0-Goaway-[1]-[9]"));
+    }
+
+
+    /*
      * Control: the host name in the request matches the host name used for the TLS handshake so the request is
      * processed as normal.
      */
